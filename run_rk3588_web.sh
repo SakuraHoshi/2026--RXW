@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+export TRACKER_MODE="${TRACKER_MODE:-rknn_gimbal}"
+export TRACKER_PYTHON="${TRACKER_PYTHON:-$HOME/miniconda3/envs/rknn_env/bin/python3}"
+export TRACKER_MODEL="${TRACKER_MODEL:-best_yolov8_drone_rk3588_640_fp.rknn}"
+export TRACKER_CAMERA="${TRACKER_CAMERA:-/dev/video21}"
+export TRACKER_CAMERA_BACKEND="${TRACKER_CAMERA_BACKEND:-v4l2}"
+export TRACKER_CAMERA_FOURCC="${TRACKER_CAMERA_FOURCC:-MJPG}"
+export TRACKER_SERIAL_PORT="${TRACKER_SERIAL_PORT:-/dev/ttyUSB0}"
+export TRACKER_RKNN_WORKERS="${TRACKER_RKNN_WORKERS:-3}"
+export TRACKER_STREAM_HZ="${TRACKER_STREAM_HZ:-15}"
+export TRACKER_TELEMETRY_HZ="${TRACKER_TELEMETRY_HZ:-10}"
+export TRACKER_JPEG_QUALITY="${TRACKER_JPEG_QUALITY:-70}"
+export TRACKER_DRY_RUN="${TRACKER_DRY_RUN:-0}"
+
+echo "RK3588 web mode: model=$TRACKER_MODEL camera=$TRACKER_CAMERA serial=$TRACKER_SERIAL_PORT"
+exec "$TRACKER_PYTHON" app.py

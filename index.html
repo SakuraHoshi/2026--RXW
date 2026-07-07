@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RK3588 无人机检测平台</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        :root {
+            --bg: #f4f7fb;
+            --card: #ffffff;
+            --text: #172033;
+            --muted: #667085;
+            --line: #e5e7eb;
+            --blue: #2563eb;
+            --green: #16a34a;
+            --orange: #f59e0b;
+            --red: #e11d48;
+            --shadow: 0 12px 30px rgba(16, 24, 40, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            background: var(--bg);
+            font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+        }
+
+        .page {
+            width: min(1680px, 100%);
+            margin: 0 auto;
+            padding: 22px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 28px;
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            margin-top: 6px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .status {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 36px;
+            padding: 0 12px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: var(--card);
+            color: #344054;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(150px, 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .card,
+        .panel,
+        .controls {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--card);
+            box-shadow: var(--shadow);
+        }
+
+        .card {
+            padding: 15px;
+        }
+
+        .label {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .value {
+            margin-top: 10px;
+            font-size: 25px;
+            font-weight: 800;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.9fr) minmax(320px, 0.65fr);
+            gap: 18px;
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 54px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-title {
+            font-weight: 800;
+        }
+
+        .panel-meta {
+            color: var(--muted);
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .video-box {
+            position: relative;
+            aspect-ratio: 4 / 3;
+            min-height: 560px;
+            overflow: hidden;
+            border-radius: 0 0 10px 10px;
+            background: #111827;
+        }
+
+        #live-video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .video-placeholder {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            color: #cbd5e1;
+            text-align: center;
+        }
+
+        .video-pill {
+            position: absolute;
+            left: 14px;
+            bottom: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 11px;
+            border-radius: 999px;
+            color: #f8fafc;
+            background: rgba(17, 24, 39, 0.74);
+            font-size: 13px;
+        }
+
+        .side {
+            display: grid;
+            gap: 18px;
+            align-content: start;
+        }
+
+        .info-list {
+            padding: 8px 16px 14px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--line);
+            font-size: 14px;
+        }
+
+        .info-row:last-child {
+            border-bottom: 0;
+        }
+
+        .info-name {
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .info-value {
+            text-align: right;
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        .controls {
+            margin-top: 18px;
+            padding: 16px;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(110px, 1fr));
+            gap: 10px;
+        }
+
+        button {
+            min-height: 42px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fff;
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover {
+            border-color: var(--blue);
+            color: var(--blue);
+        }
+
+        .primary {
+            border-color: var(--blue);
+            background: var(--blue);
+            color: #fff;
+        }
+
+        .danger {
+            border-color: var(--red);
+            background: var(--red);
+            color: #fff;
+        }
+
+        .log {
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        @media (max-width: 1100px) {
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .summary,
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .control-grid {
+                grid-template-columns: repeat(2, minmax(120px, 1fr));
+            }
+        }
+
+        @media (max-width: 700px) {
+            .page {
+                padding: 14px;
+            }
+
+            .summary,
+            .control-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .video-box {
+                min-height: 0;
+                height: 320px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div>
+                <h1>RK3588 无人机检测平台</h1>
+                <div class="subtitle">实时识别、网页监控与云台追踪</div>
+            </div>
+            <div class="status">
+                <span class="badge"><span class="dot"></span><span id="socket-status">连接中</span></span>
+                <span class="badge">RKNN NPU 就绪</span>
+                <span class="badge" id="detect-status">待机</span>
+            </div>
+        </header>
+
+        <section class="summary">
+            <article class="card">
+                <div class="label">当前目标数</div>
+                <div class="value" id="drone-count">0</div>
+            </article>
+            <article class="card">
+                <div class="label">置信度</div>
+                <div class="value" id="confidence">--</div>
+            </article>
+            <article class="card">
+                <div class="label">处理帧率</div>
+                <div class="value" id="fps-value">--</div>
+            </article>
+            <article class="card">
+                <div class="label">更新时间</div>
+                <div class="value" id="last-update">--</div>
+            </article>
+        </section>
+
+        <section class="layout">
+            <article class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">实时检测画面</div>
+                    <div class="panel-meta" id="frame-time">等待视频帧</div>
+                </div>
+                <div class="video-box">
+                    <img id="live-video" alt="实时检测画面">
+                    <div class="video-placeholder" id="video-empty">
+                        <div>等待 RK3588 回传画面</div>
+                    </div>
+                    <div class="video-pill"><span class="dot"></span>实时视频流</div>
+                </div>
+            </article>
+
+            <aside class="side">
+                <article class="panel">
+                    <div class="panel-head">
+                        <div class="panel-title">检测详情</div>
+                        <div class="panel-meta">最近一次结果</div>
+                    </div>
+                    <div class="info-list">
+                        <div class="info-row"><span class="info-name">目标类型</span><span class="info-value" id="target-type">暂无</span></div>
+                        <div class="info-row"><span class="info-name">图像坐标</span><span class="info-value" id="target-coord-value">--</span></div>
+                        <div class="info-row"><span class="info-name">中心偏差</span><span class="info-value" id="center-error-value">--</span></div>
+                        <div class="info-row"><span class="info-name">云台角度</span><span class="info-value" id="gimbal-value">--</span></div>
+                        <div class="info-row"><span class="info-name">STM32 回传</span><span class="info-value" id="stm32-feedback-value">--</span></div>
+                        <div class="info-row"><span class="info-name">NPU 状态</span><span class="info-value" id="npu-value">--</span></div>
+                    </div>
+                </article>
+            </aside>
+        </section>
+
+        <section class="controls">
+            <div class="control-grid">
+                <button class="primary" onclick="controlTask('start')">开始检测</button>
+                <button class="danger" onclick="controlTask('stop')">停止检测</button>
+                <button onclick="controlServo('left')">左转</button>
+                <button onclick="controlServo('right')">右转</button>
+                <button onclick="controlServo('up')">上转</button>
+                <button onclick="controlServo('down')">下转</button>
+            </div>
+            <div class="log" id="command-log">操作记录：平台已就绪。</div>
+        </section>
+    </main>
+
+    <script>
+        const socket = io();
+        const elements = {
+            socketStatus: document.getElementById("socket-status"),
+            detectStatus: document.getElementById("detect-status"),
+            frameTime: document.getElementById("frame-time"),
+            video: document.getElementById("live-video"),
+            videoEmpty: document.getElementById("video-empty"),
+            droneCount: document.getElementById("drone-count"),
+            confidence: document.getElementById("confidence"),
+            lastUpdate: document.getElementById("last-update"),
+            fpsValue: document.getElementById("fps-value"),
+            targetType: document.getElementById("target-type"),
+            targetCoordValue: document.getElementById("target-coord-value"),
+            centerErrorValue: document.getElementById("center-error-value"),
+            gimbalValue: document.getElementById("gimbal-value"),
+            stm32FeedbackValue: document.getElementById("stm32-feedback-value"),
+            npuValue: document.getElementById("npu-value"),
+            commandLog: document.getElementById("command-log")
+        };
+
+        function nowText() {
+            return new Date().toLocaleTimeString("zh-CN", { hour12: false });
+        }
+
+        function setLog(message) {
+            elements.commandLog.textContent = `操作记录：[${nowText()}] ${message}`;
+        }
+
+        function formatConfidence(value) {
+            if (typeof value !== "number") return "--";
+            return `${(value * 100).toFixed(1)}%`;
+        }
+
+        socket.on("connect", () => {
+            elements.socketStatus.textContent = "已连接";
+            setLog("已连接到后端服务。");
+        });
+
+        socket.on("disconnect", () => {
+            elements.socketStatus.textContent = "连接断开";
+            elements.detectStatus.textContent = "离线";
+            setLog("网页连接已断开。");
+        });
+
+        socket.on("update_dashboard", function(data) {
+            if (!data) return;
+
+            const count = Number(data.drone_count || 0);
+            const confidenceText = formatConfidence(data.confidence);
+            const timestamp = data.timestamp || nowText();
+            const fpsText = typeof data.fps === "number" ? `${data.fps.toFixed(1)} FPS` : "--";
+            const npuText = typeof data.npu === "string" && data.npu ? data.npu : "--";
+            const gimbalText = typeof data.yaw === "number" && typeof data.pitch === "number"
+                ? `Y ${data.yaw.toFixed(1)} / P ${data.pitch.toFixed(1)}`
+                : "--";
+            const coordText = typeof data.target_x === "number" && typeof data.target_y === "number"
+                ? `x ${data.target_x.toFixed(1)} / y ${data.target_y.toFixed(1)}`
+                : "--";
+            const errorText = typeof data.error_x === "number" && typeof data.error_y === "number"
+                ? `dx ${data.error_x.toFixed(1)} / dy ${data.error_y.toFixed(1)}`
+                : "--";
+            const stm32Text = typeof data.stm32_yaw === "number" && typeof data.stm32_pitch === "number"
+                ? `Y ${data.stm32_yaw.toFixed(1)} / P ${data.stm32_pitch.toFixed(1)} / S 0x${Number(data.stm32_status || 0).toString(16).toUpperCase().padStart(2, "0")}`
+                : "--";
+
+            elements.detectStatus.textContent = count > 0 ? "检测到目标" : "检测中";
+            elements.droneCount.textContent = count;
+            elements.confidence.textContent = confidenceText;
+            elements.lastUpdate.textContent = timestamp;
+            elements.fpsValue.textContent = fpsText;
+            elements.targetType.textContent = count > 0 ? "疑似无人机" : "暂无";
+            elements.targetCoordValue.textContent = coordText;
+            elements.centerErrorValue.textContent = errorText;
+            elements.gimbalValue.textContent = gimbalText;
+            elements.stm32FeedbackValue.textContent = stm32Text;
+            elements.npuValue.textContent = npuText;
+        });
+
+        socket.on("video_frame", function(base64Image) {
+            if (!base64Image) return;
+            elements.video.src = `data:image/jpeg;base64,${base64Image}`;
+            elements.videoEmpty.style.display = "none";
+            elements.frameTime.textContent = `最新帧 ${nowText()}`;
+        });
+
+        function controlTask(action) {
+            const actionName = action === "start" ? "开始检测" : "停止检测";
+            setLog(`正在执行：${actionName}...`);
+            fetch(`/api/task/${action}`, { method: "POST" })
+                .then(res => res.json())
+                .then(data => {
+                    const message = data.message || data.status || "操作已执行";
+                    elements.detectStatus.textContent = action === "start" ? "检测中" : "待机";
+                    setLog(`${actionName}：${message}`);
+                })
+                .catch(() => setLog(`${actionName}失败，请检查后端服务。`));
+        }
+
+        function controlServo(direction) {
+            const nameMap = { left: "左转", right: "右转", up: "上转", down: "下转" };
+            setLog(`正在执行：${nameMap[direction] || direction}...`);
+            fetch("/api/servo", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ direction })
+            })
+                .then(res => res.json())
+                .then(data => setLog(data.message || "云台控制指令已发送"))
+                .catch(() => setLog("云台控制失败，请检查后端服务。"));
+        }
+    </script>
+</body>
+</html>
